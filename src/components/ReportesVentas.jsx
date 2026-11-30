@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import './ReportesVentas.css'
+import ReporteSemanalVentas from './ReporteSemanalVentas'
 
 const API_BASE = 'https://puntoventarect.onrender.com'
 const MOVIMIENTOS_KEY = 'taberna_movimientos_caja_v1'
@@ -89,8 +90,8 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
   const [ventasApi, setVentasApi] = useState(null)
   const [loading, setLoading] = useState(false)
   const [margenPct, setMargenPct] = useState(60)
-  // Navegación entre los 7 reportes
-  const [reporte, setReporte] = useState('comidas')
+  // Navegación entre los 8 reportes
+  const [reporte, setReporte] = useState('semanal')
 
   // Filtros globales de ventas (aplican a Ingresos, Ganancias, Pérdidas)
   const [filtroDesde, setFiltroDesde] = useState('')
@@ -407,8 +408,9 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
     </div>
   )
 
-  // ── Nav: definición de los 7 reportes ─────────────────────────────────────
+  // ── Nav: definición de los 8 reportes ─────────────────────────────────────
   const NAV = [
+    { key: 'semanal',   icon: '📅',  label: 'Reporte Semanal' },
     { key: 'comidas',   icon: '🍽️',  label: 'Comidas que Hay' },
     { key: 'bebidas',   icon: '🥤',  label: 'Bebidas que Hay' },
     { key: 'ingresos',  icon: '💵',  label: 'Ingresos' },
@@ -425,7 +427,7 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
         <div>
           <h2 className="rv-title">📊 Centro de Reportes — Administrador</h2>
           <p className="rv-subtitle">
-            Acceso exclusivo · 7 Reportes separados: Inventario, Ventas, Finanzas y Alertas
+            Acceso exclusivo · 8 Reportes separados: Semanal, Inventario, Ventas, Finanzas y Alertas
             {loading ? ' · Sincronizando con servidor...' : ''}
           </p>
         </div>
@@ -455,6 +457,13 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
           </button>
         ))}
       </nav>
+
+      {/* ================================================================== */}
+      {/* REPORTE 0: 📅 REPORTE SEMANAL DE VENTAS                            */}
+      {/* ================================================================== */}
+      {reporte === 'semanal' && (
+        <ReporteSemanalVentas ventas={ventas} products={products} />
+      )}
 
       {/* ================================================================== */}
       {/* REPORTE 1: 🍽️ COMIDAS QUE HAY                                     */}
