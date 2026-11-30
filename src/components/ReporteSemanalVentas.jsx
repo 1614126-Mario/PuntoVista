@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { downloadExcel } from '../utils/exportExcel'
 
 const PROYECTADO_KEY = 'taberna_proyectado_semanal_v1'
 
@@ -57,20 +58,6 @@ function getDiferenciaColor(diff, maxPosDiff) {
     return '#ffeb84' // Amarillo
   }
   return '#a9d08e' // Verde claro/medio
-}
-
-function downloadCSV(filename, headers, rows) {
-  const csv = [
-    headers.join(','),
-    ...rows.map(r => r.map(f => `"${String(f ?? '').replace(/"/g, '""')}"`).join(','))
-  ].join('\n')
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
 }
 
 export default function ReporteSemanalVentas({ ventas = [], products = [] }) {
@@ -204,23 +191,34 @@ export default function ReporteSemanalVentas({ ventas = [], products = [] }) {
     })
   }
 
-  function handleExportCSV() {
+  function handleExportExcel() {
     const headers = ['Producto', ...diasActivos.map(d => d.label), 'Total', 'Proyectado', 'Diferencia']
-    const csvRows = rows.map(r => [
+    const moneyCols = Array.from({ length: diasActivos.length + 3 }, (_, i) => i + 1)
+    const excelRows = rows.map(r => [
       r.producto,
-      ...diasActivos.map(d => r[d.key].toFixed(2)),
-      r.total.toFixed(2),
-      r.proyectado.toFixed(2),
-      r.diferencia.toFixed(2)
+      ...diasActivos.map(d => Number(r[d.key].toFixed(2))),
+      Number(r.total.toFixed(2)),
+      Number(r.proyectado.toFixed(2)),
+      Number(r.diferencia.toFixed(2))
     ])
-    csvRows.push([
+    const totalRow = [
       'Total',
-      ...diasActivos.map(d => totales[d.key].toFixed(2)),
-      totales.total.toFixed(2),
-      totales.proyectado.toFixed(2),
-      totales.diferencia.toFixed(2)
-    ])
-    downloadCSV(`reporte-semanal-${toLocalISODate(weekStart)}.csv`, headers, csvRows)
+      ...diasActivos.map(d => Number(totales[d.key].toFixed(2))),
+      Number(totales.total.toFixed(2)),
+      Number(totales.proyectado.toFixed(2)),
+      Number(totales.diferencia.toFixed(2))
+    ]
+    downloadExcel({
+      filename: `reporte-semanal-${toLocalISODate(weekStart)}.xlsx`,
+      title: 'Reporte Semanal de Ventas',
+      headers,
+      rows: excelRows,
+      moneyCols,
+      boldCols: [diasActivos.length + 1],
+      diffColIndex: diasActivos.length + 3,
+      maxPosDiff,
+      totalRow
+    })
   }
 
   // Datos para el gráfico de líneas (máximo 15 productos para legibilidad)
@@ -266,7 +264,7 @@ export default function ReporteSemanalVentas({ ventas = [], products = [] }) {
           <button type="button" className="rv-btn-clear" onClick={() => shiftWeek(-7)}>◀ Semana ant.</button>
           <button type="button" className="rv-btn-clear" onClick={() => setWeekStart(getMondayOfWeek(new Date()))}>Hoy</button>
           <button type="button" className="rv-btn-clear" onClick={() => shiftWeek(7)}>Semana sig. ▶</button>
-          <button type="button" className="rv-btn-export" onClick={handleExportCSV}>⬇ Exportar CSV</button>
+          <button type="button" className="rv-btn-export" onClick={handleExportExcel}>⬇ Exportar Excel</button>
         </div>
       </div>
 

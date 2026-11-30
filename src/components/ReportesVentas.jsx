@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import './ReportesVentas.css'
 import ReporteSemanalVentas from './ReporteSemanalVentas'
+import { downloadExcel } from '../utils/exportExcel'
 
 const API_BASE = 'https://puntoventarect.onrender.com'
 const MOVIMIENTOS_KEY = 'taberna_movimientos_caja_v1'
@@ -32,20 +33,6 @@ function getBadgeLabel(estado) {
   if (e.includes('PENDIENTE')) return '⏳ Pendiente'
   if (e === 'ANULADO') return '✖ Anulado'
   return estado
-}
-
-function downloadCSV(filename, headers, rows) {
-  const csv = [
-    headers.join(','),
-    ...rows.map(r => r.map(f => `"${String(f ?? '').replace(/"/g, '""')}"`).join(','))
-  ].join('\n')
-  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
 }
 
 // ── Componente reutilizable: cabecera de sección ──────────────────────────────
@@ -476,11 +463,14 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
             subtitle={`Catálogo completo de platillos · ${comidas.length.toLocaleString()} productos activos`}
           >
             <button type="button" className="rv-btn-export" onClick={() =>
-              downloadCSV(`comidas-${new Date().toISOString().slice(0,10)}.csv`,
-                ['ID','Nombre','Especialidad/Tag','Precio Venta'],
-                comidasFiltered.map(p => [p.id, p.name, p.tag || '', Number(p.price||0).toFixed(2)])
-              )
-            }>⬇ Exportar CSV</button>
+              downloadExcel({
+                filename: `comidas-${new Date().toISOString().slice(0,10)}.xlsx`,
+                title: 'Comidas Disponibles en Carta',
+                headers: ['ID', 'Nombre', 'Especialidad/Tag', 'Precio Venta'],
+                rows: comidasFiltered.map(p => [p.id, p.name, p.tag || '', Number(Number(p.price || 0).toFixed(2))]),
+                moneyCols: [3]
+              })
+            }>⬇ Exportar Excel</button>
           </SectionHeader>
 
           <div className="rv-kpi-grid">
@@ -545,11 +535,14 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
             subtitle={`Catálogo completo de bebidas · ${bebidas.length.toLocaleString()} bebidas activas`}
           >
             <button type="button" className="rv-btn-export" onClick={() =>
-              downloadCSV(`bebidas-${new Date().toISOString().slice(0,10)}.csv`,
-                ['ID','Nombre','Tipo/Tag','Precio Venta'],
-                bebidasFiltered.map(p => [p.id, p.name, p.tag || '', Number(p.price||0).toFixed(2)])
-              )
-            }>⬇ Exportar CSV</button>
+              downloadExcel({
+                filename: `bebidas-${new Date().toISOString().slice(0,10)}.xlsx`,
+                title: 'Bebidas Disponibles en Carta',
+                headers: ['ID', 'Nombre', 'Tipo/Tag', 'Precio Venta'],
+                rows: bebidasFiltered.map(p => [p.id, p.name, p.tag || '', Number(Number(p.price || 0).toFixed(2))]),
+                moneyCols: [3]
+              })
+            }>⬇ Exportar Excel</button>
           </SectionHeader>
 
           <div className="rv-kpi-grid">
@@ -614,17 +607,21 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
             subtitle="Todas las ventas facturadas en el período seleccionado"
           >
             <button type="button" className="rv-btn-export" onClick={() =>
-              downloadCSV(`ingresos-${new Date().toISOString().slice(0,10)}.csv`,
-                ['Folio','Fecha','Cliente','Método Pago','Canal','Subtotal','IVA','Total','Estado'],
-                ventasFacturadas.map(v => {
-                  const total = Number(v.total||0)
-                  const sub = Number(v.subtotal||(total/1.13))
+              downloadExcel({
+                filename: `ingresos-${new Date().toISOString().slice(0,10)}.xlsx`,
+                title: 'Reporte de Ingresos — Ventas Facturadas',
+                headers: ['Folio', 'Fecha', 'Cliente', 'Método Pago', 'Canal', 'Subtotal', 'IVA', 'Total', 'Estado'],
+                rows: ventasFacturadas.map(v => {
+                  const total = Number(v.total || 0)
+                  const sub = Number(v.subtotal || (total / 1.13))
                   const iva = total - sub
-                  const cliente = v.cliente ? `${v.cliente.nombre||''} ${v.cliente.apellido||''}`.trim() : 'Consumidor Final'
-                  return [v.numeroFactura||v.folio||`FAC-${v.id}`, v.fechaVenta?new Date(v.fechaVenta).toLocaleString('es-SV'):'', cliente, v.metodoPago||'Efectivo', v.tipoPedido||'LOCAL', sub.toFixed(2), iva.toFixed(2), total.toFixed(2), v.estado||'FACTURADO']
-                })
-              )
-            }>⬇ Exportar CSV</button>
+                  const cliente = v.cliente ? `${v.cliente.nombre || ''} ${v.cliente.apellido || ''}`.trim() : 'Consumidor Final'
+                  return [v.numeroFactura || v.folio || `FAC-${v.id}`, v.fechaVenta ? new Date(v.fechaVenta).toLocaleString('es-SV') : '', cliente, v.metodoPago || 'Efectivo', v.tipoPedido || 'LOCAL', Number(sub.toFixed(2)), Number(iva.toFixed(2)), Number(total.toFixed(2)), v.estado || 'FACTURADO']
+                }),
+                moneyCols: [5, 6, 7],
+                boldCols: [7]
+              })
+            }>⬇ Exportar Excel</button>
           </SectionHeader>
 
           <FiltrosGlobales />
@@ -720,19 +717,22 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
             subtitle={`Margen configurado: ${margenPct}% · Ganancia estimada sobre ventas facturadas`}
           >
             <button type="button" className="rv-btn-export" onClick={() =>
-              downloadCSV(`ganancias-${new Date().toISOString().slice(0,10)}.csv`,
-                ['Concepto','Monto'],
-                [
-                  ['Ingresos por Ventas Facturadas', kpis.totalGeneral.toFixed(2)],
-                  ['Costo Estimado de Insumos', (-kpis.costoInsumosVentas).toFixed(2)],
-                  ['Ganancia Bruta de Ventas', kpis.gananciaBrutaVentas.toFixed(2)],
-                  ['Entradas Extra de Caja', kpis.entradasExtra.toFixed(2)],
-                  ['Salidas y Gastos Registrados', (-kpis.salidasOperativas).toFixed(2)],
-                  ['Pérdidas por Merma', (-kpis.perdidasMerma).toFixed(2)],
-                  ['Resultado Neto Final', kpis.resultadoNeto.toFixed(2)]
-                ]
-              )
-            }>⬇ Exportar CSV</button>
+              downloadExcel({
+                filename: `ganancias-${new Date().toISOString().slice(0,10)}.xlsx`,
+                title: 'Reporte de Ganancias',
+                headers: ['Concepto', 'Monto'],
+                rows: [
+                  ['Ingresos por Ventas Facturadas', Number(kpis.totalGeneral.toFixed(2))],
+                  ['Costo Estimado de Insumos', Number((-kpis.costoInsumosVentas).toFixed(2))],
+                  ['Ganancia Bruta de Ventas', Number(kpis.gananciaBrutaVentas.toFixed(2))],
+                  ['Entradas Extra de Caja', Number(kpis.entradasExtra.toFixed(2))],
+                  ['Salidas y Gastos Registrados', Number((-kpis.salidasOperativas).toFixed(2))],
+                  ['Pérdidas por Merma', Number((-kpis.perdidasMerma).toFixed(2))]
+                ],
+                moneyCols: [1],
+                totalRow: ['Resultado Neto Final', Number(kpis.resultadoNeto.toFixed(2))]
+              })
+            }>⬇ Exportar Excel</button>
           </SectionHeader>
 
           <FiltrosGlobales />
@@ -857,11 +857,14 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
             subtitle="Registro de compras de insumos, gastos operativos y otras salidas de caja"
           >
             <button type="button" className="rv-btn-export" onClick={() =>
-              downloadCSV(`salidas-${new Date().toISOString().slice(0,10)}.csv`,
-                ['Fecha','Categoría','Descripción','Monto'],
-                salidas.map(m => [new Date(m.fecha).toLocaleString('es-SV'), m.categoria, m.descripcion, Number(m.monto).toFixed(2)])
-              )
-            }>⬇ Exportar CSV</button>
+              downloadExcel({
+                filename: `salidas-${new Date().toISOString().slice(0,10)}.xlsx`,
+                title: 'Reporte de Salidas y Gastos',
+                headers: ['Fecha', 'Categoría', 'Descripción', 'Monto'],
+                rows: salidas.map(m => [new Date(m.fecha).toLocaleString('es-SV'), m.categoria, m.descripcion, Number(Number(m.monto).toFixed(2))]),
+                moneyCols: [3]
+              })
+            }>⬇ Exportar Excel</button>
           </SectionHeader>
 
           <div className="rv-kpi-grid">
@@ -920,14 +923,17 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
             subtitle="Mermas, desperdicios, devoluciones y ventas anuladas"
           >
             <button type="button" className="rv-btn-export" onClick={() =>
-              downloadCSV(`perdidas-${new Date().toISOString().slice(0,10)}.csv`,
-                ['Tipo','Fecha','Referencia','Descripción','Monto'],
-                [
-                  ...perdidas.map(m => ['MERMA/PERDIDA', new Date(m.fecha).toLocaleString('es-SV'), m.categoria, m.descripcion, Number(m.monto).toFixed(2)]),
-                  ...ventasAnuladas.map(v => ['VENTA ANULADA', v.fechaVenta ? new Date(v.fechaVenta).toLocaleString('es-SV') : '', v.numeroFactura || `FAC-${v.id}`, `Cliente: ${v.cliente ? `${v.cliente.nombre||''} ${v.cliente.apellido||''}`.trim() : 'Consumidor Final'}`, Number(v.total||0).toFixed(2)])
-                ]
-              )
-            }>⬇ Exportar CSV</button>
+              downloadExcel({
+                filename: `perdidas-${new Date().toISOString().slice(0,10)}.xlsx`,
+                title: 'Reporte de Pérdidas',
+                headers: ['Tipo', 'Fecha', 'Referencia', 'Descripción', 'Monto'],
+                rows: [
+                  ...perdidas.map(m => ['MERMA/PERDIDA', new Date(m.fecha).toLocaleString('es-SV'), m.categoria, m.descripcion, Number(Number(m.monto).toFixed(2))]),
+                  ...ventasAnuladas.map(v => ['VENTA ANULADA', v.fechaVenta ? new Date(v.fechaVenta).toLocaleString('es-SV') : '', v.numeroFactura || `FAC-${v.id}`, `Cliente: ${v.cliente ? `${v.cliente.nombre || ''} ${v.cliente.apellido || ''}`.trim() : 'Consumidor Final'}`, Number(Number(v.total || 0).toFixed(2))])
+                ],
+                moneyCols: [4]
+              })
+            }>⬇ Exportar Excel</button>
           </SectionHeader>
 
           <FiltrosGlobales />
@@ -1021,11 +1027,14 @@ export default function ReportesVentas({ token, ventas: ventasProp = [], product
             subtitle="Productos disponibles en carta que no han recibido ningún pedido en el período seleccionado"
           >
             <button type="button" className="rv-btn-export" onClick={() =>
-              downloadCSV(`productos-sin-pedidos-${new Date().toISOString().slice(0,10)}.csv`,
-                ['ID','Nombre','Categoría','Especialidad/Tag','Precio','Veces Pedido'],
-                faltFiltered.map(p => [p.id, p.name, p.category === 'comida' ? 'Comida' : 'Bebida', p.tag || '', Number(p.price||0).toFixed(2), '0'])
-              )
-            }>⬇ Exportar CSV</button>
+              downloadExcel({
+                filename: `productos-sin-pedidos-${new Date().toISOString().slice(0,10)}.xlsx`,
+                title: 'Productos que Faltan — Sin Pedidos',
+                headers: ['ID', 'Nombre', 'Categoría', 'Especialidad/Tag', 'Precio', 'Veces Pedido'],
+                rows: faltFiltered.map(p => [p.id, p.name, p.category === 'comida' ? 'Comida' : 'Bebida', p.tag || '', Number(Number(p.price || 0).toFixed(2)), 0]),
+                moneyCols: [4]
+              })
+            }>⬇ Exportar Excel</button>
           </SectionHeader>
 
           <FiltrosGlobales />
